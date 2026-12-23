@@ -1,0 +1,127 @@
+#!/usr/bin/env bash
+
+# CLI Vulnerable machines searcher
+#
+# @description: This tool is an CLI adaptation of https://htbmachines.github.io/
+# allowing you to search solved machines by S4vitar
+#
+# @author: LazyBean
+# @version 0.1
+# @dependencies:
+
+on_sigint() {
+	printf '\n\nExiting program...\n\n' >&2
+	exit 130 # 128 + signal number (2)
+}
+
+# Traps SIGINT (signal 2) and executes the previously defined on_sigint function.
+# This signal is commonly triggered by the `ctrl + c` shortcut or by the command
+# `kill -INT PID`
+trap on_sigint INT
+
+set -o pipefail
+shopt -s dotglob # Include hidden files in globs
+
+declare -r SCRIPT_NAME=${0##*/}
+# declare -ra ARGS=("$@")
+
+# Color only if stdout and stderr are terminals, NO_COLOR is unset or empty, and
+# TERM isn't "dumb"
+if [[ -t 1 && -t 2 && -z ${NO_COLOR:-} && ${TERM:-} != dumb ]]; then
+	declare -r RED=$'\e[1;31m'
+	declare -r GREEN=$'\e[1;32m'
+	declare -r YELLOW=$'\e[1;33m'
+	declare -r BLUE=$'\e[1;34m'
+	declare -r PURPLE=$'\e[1;35m'
+	declare -r TURQUOISE=$'\e[1;36m'
+	declare -r GRAY=$'\e[1;37m'
+	declare -r DARK_GRAY=$'\e[1;90m'
+	declare -r LIGHT_RED=$'\e[1;91m'
+	declare -r LIGHT_GREEN=$'\e[1;92m'
+	declare -r LIGHT_YELLOW=$'\e[1;93m'
+	declare -r LIGHT_BLUE=$'\e[1;94m'
+	declare -r PINK=$'\e[1;95m'
+	declare -r LIGHT_CYAN=$'\e[1;96m'
+	declare -r WHITE=$'\e[1;97m'
+	declare -r ORANGE=$'\e[1;38;5;208m' # Requires 256-color support
+	declare -r END=$'\e[0m'
+else
+	# shellcheck disable=SC2034
+	declare -r RED='' GREEN='' YELLOW='' BLUE='' PURPLE='' TURQUOISE='' GRAY=''
+	# shellcheck disable=SC2034
+	declare -r DARK_GRAY='' LIGHT_RED='' LIGHT_GREEN='' LIGHT_YELLOW=''
+	# shellcheck disable=SC2034
+	declare -r LIGHT_BLUE='' PINK='' LIGHT_CYAN='' WHITE='' ORANGE='' END=''
+fi
+
+# Color functions
+
+# Usage: printfc COLOR TEXT...
+printfc() {
+	local color=$1
+	shift
+
+	printf '%s%s%s\n' "$color" "$*" "$END"
+}
+
+# Default messages
+ok() { printfc "$GREEN" '[ OK ]' "$@"; }
+info() { printfc "$BLUE" '[INFO]' "$@"; }
+warn() { printfc "$YELLOW" '[WARN]' "$@" >&2; }
+error() { printfc "$RED" '[FAIL]' "$@" >&2; }
+
+declare -i param_counter=0
+OPTERR=0
+
+usage() {
+	cat << EOF
+Usage: $SCRIPT_NAME [-h] [-m MACHINE]
+
+Options:
+  -h, --help             Show this help and exit
+  -m, --machine MACHINE  Machine to search
+EOF
+}
+
+search_machine() {
+	if [ $# -lt 1 ]; then
+		return
+	fi
+
+	echo Machine: "$1"
+}
+
+# Leading ':' enables silent error reporting; '-:' catches long options
+while getopts ":m:h-:" arg; do
+	case $arg in
+		m)
+			machineName="$OPTARG"
+			((param_counter += 1))
+			search_machine "$machineName"
+			;;
+
+		h)
+			usage
+			exit 0
+			;;
+		-)
+			case $OPTARG in
+				help)
+					usage
+					exit 0
+					;;
+				*) command ;;
+			esac
+			;;
+		:)
+			error "-$OPTARG requires at least one argument"
+			usage >&2
+			exit 1
+			;;
+		*)
+			error "unknown option -$OPTARG"
+			usage >&2
+			exit 1
+			;;
+	esac
+done

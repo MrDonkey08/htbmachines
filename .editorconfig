@@ -1,0 +1,30 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+
+# 2-space indentation
+[*.{css,env,htm,html,js,json,jsonc,md,yaml,yml,toml}]
+indent_style = space
+indent_size = 2
+
+# Tab indentation
+[Makefile,*.{bash,sh}]
+indent_style = tab
+
+# Shell scripts (`shfmt` options)
+[*.{bash,sh}]
+# --language-dialect
+# shell_variant      = posix
+simplify           = true
+binary_next_line   = true
+# --case-indent
+switch_case_indent = true
+space_redirects    = true
+keep_padding       = true
+# --func-next-line
+function_next_line = false
+minify             = false
