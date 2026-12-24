@@ -6,7 +6,7 @@
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.2
+# @version 0.2.1
 # @dependencies:
 #
 
@@ -108,10 +108,18 @@ search_machine_on_file() {
 	fi
 
 	local machine="$1"
-	awk "/name: \"$machine\"/,/resuelta:/" "$FILE_FMT" \
+	local match
+	match="$(awk "/name: \"$machine\"/,/resuelta:/" "$FILE_FMT" \
 		| grep -vE "(id|sku|resuelta):" \
 		| tr -d '",' \
-		| sed 's/^ *//'
+		| sed 's/^ *//')"
+
+	if [ -z "$match" ]; then
+		error "Machine $machine not found"
+		exit 1
+	fi
+
+	echo "$match"
 }
 
 search_machine_on_str() {
@@ -122,10 +130,18 @@ search_machine_on_str() {
 	local machine="$1"
 	local str="$2"
 
-	awk "/name: \"$machine\"/,/resuelta:/" <<< "$str" \
+	local match
+	match="$(awk "/name: \"$machine\"/,/resuelta:/" <<< "$str" \
 		| grep -vE "(id|sku|resuelta):" \
 		| tr -d '",' \
-		| sed 's/^ *//'
+		| sed 's/^ *//')"
+
+	if [ -z "$match" ]; then
+		error "Machine $machine not found"
+		exit 1
+	fi
+
+	echo "$match"
 }
 
 search_machine_by_ip() {
@@ -133,6 +149,11 @@ search_machine_by_ip() {
 
 	local str
 	str=$(grep "ip: \"$ip\"" -B 7 -A 10 $FILE_FMT)
+
+	if [ -z "$str" ]; then
+		error "Not machine matches the IP $ip"
+		exit 1
+	fi
 
 	local machine
 	machine="$(grep -m 1 "name: " <<< "$str" \
