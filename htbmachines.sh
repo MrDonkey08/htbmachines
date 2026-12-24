@@ -2,13 +2,12 @@
 
 # CLI Vulnerable machines searcher
 #
-# @description: This tool is an CLI adaptation of https://htbmachines.github.io/
+# @description: This tool is a CLI adaptation of https://htbmachines.github.io/
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.3.0
-# @dependencies:
-#
+# @version 0.3.1
+# @dependencies: curl, biome, awk, grep, sed, sha256sum, tput
 
 stop_program() {
 	printf '\n\nExiting program...\n\n' >&2
@@ -101,7 +100,7 @@ Options:
   -m, --machine  MACHINE     Search by the machine name
   -i, --ip       IP_ADDRESS  Search by the machine IP
 
-  -I  --IP       MACHINE     Get the machine's IP
+  -I, --IP       MACHINE     Get the machine's IP
   -y, --youtube  MACHINE     Get the machine's YouTube link
 EOF
 }
@@ -155,7 +154,7 @@ search_machine_by_ip() {
 	str=$(grep "ip: \"$ip\"" -B 7 -A 10 $FILE_FMT)
 
 	if [ -z "$str" ]; then
-		error "Not machine matches the IP $ip"
+		error "No machine matches the IP $ip"
 		exit 1
 	fi
 
@@ -171,16 +170,23 @@ get_x_from_machine() {
 	local x="$2"
 
 	local match
-	match=$(search_machine_on_file "$machine")
+	match=$(search_machine_on_file "$machine") || exit
 
 	local value
 	value=$(grep "^$x:" <<< "$match" | sed "s/^$x:\s*//")
 
 	if [ -z "$value" ]; then
 		error "There's no field $x for machine $machine"
+		exit 1
 	fi
 
 	echo "$value"
+}
+
+fail_update() {
+	error "$@"
+	tput cnorm
+	exit 1
 }
 
 update_files() {
@@ -188,12 +194,14 @@ update_files() {
 
 	if [ ! -f "$FILE" ]; then
 		info "Downloading required files..."
-		curl -s "$MAIN_URL" -o "$FILE"
+		curl -sf "$MAIN_URL" -o "$FILE" \
+			|| fail_update "Files couldn't be downloaded"
 		info "All files have been downloaded!"
 
 	else
 		info "Checking for updates..."
-		curl -s "$MAIN_URL" -o "$FILE_TMP"
+		curl -sf "$MAIN_URL" -o "$FILE_TMP" \
+			|| fail_update "Updates couldn't be downloaded"
 
 		# When using
 		declare -r FILE_HASH="$(sha256sum < $FILE)"
@@ -226,7 +234,7 @@ while getopts ":m:hui:I:y:-:" arg; do
 			case $opt in
 				help) usage ;;
 				update) update_files ;;
-				machine | ip)
+				machine | ip | IP | youtube)
 					if [[ $OPTARG == *=* ]]; then
 						val=${OPTARG#*=} # --ip=VALUE
 					else
@@ -243,8 +251,15 @@ while getopts ":m:hui:I:y:-:" arg; do
 					case $opt in
 						machine) search_machine_on_file "$val" ;;
 						ip) search_machine_by_ip "$val" ;;
+						IP) get_x_from_machine "$val" "ip" ;;
+						youtube) get_x_from_machine "$val" "youtube" ;;
 					esac
 
+					;;
+				*)
+					error "unknown option --$opt"
+					usage >&2
+					exit 1
 					;;
 			esac
 			;;
@@ -260,5 +275,9 @@ while getopts ":m:hui:I:y:-:" arg; do
 			;;
 	esac
 
-	exit 0
+	exit # Keep the status of the command that ran
 done
+
+# Only reached when no option was given
+usage >&2
+exit 1
