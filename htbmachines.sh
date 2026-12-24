@@ -6,7 +6,7 @@
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.3.1
+# @version 0.4.0
 # @dependencies: curl, biome, awk, grep, sed, sha256sum, tput
 
 stop_program() {
@@ -94,14 +94,18 @@ usage() {
 Usage: $SCRIPT_NAME [OPTIONS]
 
 Options:
-  -h, --help                 Show this help and exit
-  -u, --update               Download or update required files
+  -h, --help                    Show this help and exit
+  -u, --update                  Download or update required files
 
-  -m, --machine  MACHINE     Search by the machine name
-  -i, --ip       IP_ADDRESS  Search by the machine IP
+  -m, --machine     MACHINE     Search by the machine name
+  -i, --ip          IP_ADDRESS  Search by the machine IP
 
-  -I, --IP       MACHINE     Get the machine's IP
-  -y, --youtube  MACHINE     Get the machine's YouTube link
+  -I, --IP          MACHINE     Get the machine's IP
+  -y, --youtube     MACHINE     Get the machine's YouTube link
+
+  -d, --difficulty  DIFFICULTY  Get all machines with the specified difficulty
+  -o, --os          OS          Get all machines with the specified OS
+  -s, --skill       SKILL       Get all machines with the specified skill
 EOF
 }
 
@@ -220,8 +224,26 @@ update_files() {
 	tput cnorm
 }
 
+get_machines_with_x() {
+	local x="$1"
+
+	local str
+	str="$(grep "\"$x\"" -B 10 -A 10 $FILE_FMT)"
+
+	match="$(grep 'name:' <<< "$str" \
+		| tr -d '",' \
+		| sed -E 's/^ *name:\s*(.*)/\1/' \
+		| column)"
+
+	if [ -z "$match" ]; then
+		error "No machines found with the property $x"
+	fi
+
+	echo "$match"
+}
+
 # Leading ':' enables silent error reporting; '-:' catches long options
-while getopts ":m:hui:I:y:-:" arg; do
+while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 	case $arg in
 		m) search_machine_on_file "$OPTARG" ;;
 		i) search_machine_by_ip "$OPTARG" ;;
@@ -229,6 +251,7 @@ while getopts ":m:hui:I:y:-:" arg; do
 		u) update_files ;;
 		I) get_x_from_machine "$OPTARG" "ip" ;;
 		y) get_x_from_machine "$OPTARG" "youtube" ;;
+		d | o | s) get_machines_with_x "$OPTARG" ;;
 		-)
 			opt=${OPTARG%%=*} # name without "=value"
 			case $opt in
@@ -251,8 +274,11 @@ while getopts ":m:hui:I:y:-:" arg; do
 					case $opt in
 						machine) search_machine_on_file "$val" ;;
 						ip) search_machine_by_ip "$val" ;;
+
 						IP) get_x_from_machine "$val" "ip" ;;
 						youtube) get_x_from_machine "$val" "youtube" ;;
+
+						difficulty | os | skill) get_machines_with_x "$val" ;;
 					esac
 
 					;;
