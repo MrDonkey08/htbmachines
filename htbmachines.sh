@@ -6,7 +6,7 @@
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.2.1
+# @version 0.3.0
 # @dependencies:
 #
 
@@ -95,10 +95,14 @@ usage() {
 Usage: $SCRIPT_NAME [OPTIONS]
 
 Options:
-  -h, --help               Show this help and exit
-  -u, --update             Download or update required files
-  -m, --machine MACHINE    Machine to search
-  -i, --ip      IP_ADDRESS IP of the machine to search
+  -h, --help                 Show this help and exit
+  -u, --update               Download or update required files
+
+  -m, --machine  MACHINE     Search by the machine name
+  -i, --ip       IP_ADDRESS  Search by the machine IP
+
+  -I  --IP       MACHINE     Get the machine's IP
+  -y, --youtube  MACHINE     Get the machine's YouTube link
 EOF
 }
 
@@ -162,6 +166,23 @@ search_machine_by_ip() {
 	search_machine_on_str "$machine" "$str"
 }
 
+get_x_from_machine() {
+	local machine="$1"
+	local x="$2"
+
+	local match
+	match=$(search_machine_on_file "$machine")
+
+	local value
+	value=$(grep "^$x:" <<< "$match" | sed "s/^$x:\s*//")
+
+	if [ -z "$value" ]; then
+		error "There's no field $x for machine $machine"
+	fi
+
+	echo "$value"
+}
+
 update_files() {
 	tput civis
 
@@ -192,12 +213,14 @@ update_files() {
 }
 
 # Leading ':' enables silent error reporting; '-:' catches long options
-while getopts ":m:hui:-:" arg; do
+while getopts ":m:hui:I:y:-:" arg; do
 	case $arg in
 		m) search_machine_on_file "$OPTARG" ;;
 		i) search_machine_by_ip "$OPTARG" ;;
 		h) usage ;;
 		u) update_files ;;
+		I) get_x_from_machine "$OPTARG" "ip" ;;
+		y) get_x_from_machine "$OPTARG" "youtube" ;;
 		-)
 			opt=${OPTARG%%=*} # name without "=value"
 			case $opt in
