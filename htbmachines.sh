@@ -8,22 +8,40 @@
 # @author: LazyBean
 # @version 0.1
 # @dependencies:
+#
+
+stop_program() {
+	printf '\n\nExiting program...\n\n' >&2
+	tput cnorm
+
+}
 
 on_sigint() {
-	printf '\n\nExiting program...\n\n' >&2
+	stop_program
 	exit 130 # 128 + signal number (2)
+}
+
+on_sigterm() {
+	stop_program
+	exit 143 # 128 + signal number (15)
 }
 
 # Traps SIGINT (signal 2) and executes the previously defined on_sigint function.
 # This signal is commonly triggered by the `ctrl + c` shortcut or by the command
 # `kill -INT PID`
 trap on_sigint INT
+trap on_sigterm TERM
 
 set -o pipefail
 shopt -s dotglob # Include hidden files in globs
 
 declare -r SCRIPT_NAME=${0##*/}
+declare -r MAIN_URL='https://htbmachines.github.io/bundle.js'
 # declare -ra ARGS=("$@")
+
+declare -r  FILE='bundle.js'
+declare -r  FILE_FMT='bundle_fmt.js'
+declare -r  FILE_TMP='bundle.js.tmp'
 
 # Color only if stdout and stderr are terminals, NO_COLOR is unset or empty, and
 # TERM isn't "dumb"
@@ -91,8 +109,37 @@ search_machine() {
 	echo Machine: "$1"
 }
 
+update_files() {
+	tput civis
+
+	if [ ! -f "$FILE" ]; then
+		info "Downloading required files..."
+		curl -s "$MAIN_URL" -o "$FILE"
+		info "All files have been downloaded!"
+
+	else
+		info "Checking for updates..."
+		curl -s "$MAIN_URL" -o "$FILE_TMP"
+
+		# When using
+		declare -r FILE_HASH="$(sha256sum < $FILE)"
+		declare -r FILE_TMP_HASH="$(sha256sum < $FILE_TMP)"
+
+		if [ "$FILE_HASH" == "$FILE_TMP_HASH" ]; then
+			info "Files already updated!"
+		else
+			info "Files updated succesfully!"
+		fi
+	fi
+
+	biome format --stdin-file-path="$FILE" < "$FILE" > "$FILE_FMT" 2> /dev/null \
+		|| error 'File could not be formatted'
+
+	tput cnorm
+}
+
 # Leading ':' enables silent error reporting; '-:' catches long options
-while getopts ":m:h-:" arg; do
+while getopts ":m:hu-:" arg; do
 	case $arg in
 		m)
 			machineName="$OPTARG"
@@ -102,6 +149,10 @@ while getopts ":m:h-:" arg; do
 
 		h)
 			usage
+			exit 0
+			;;
+		u)
+			update_files
 			exit 0
 			;;
 		-)

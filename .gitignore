@@ -7,6 +7,9 @@
 
 ### REPOSITORY: Specific repository ignores ###
 
+bundle.js
+bundle_fmt.js
+
 # TODO: Make sure to add ignores for technologies used in the  repository
 # You can add them using the following resources:
 #
