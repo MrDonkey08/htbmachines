@@ -6,7 +6,7 @@
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.1
+# @version 0.2
 # @dependencies:
 #
 
@@ -88,25 +88,57 @@ info() { printfc "$BLUE" '[INFO]' "$@"; }
 warn() { printfc "$YELLOW" '[WARN]' "$@" >&2; }
 error() { printfc "$RED" '[FAIL]' "$@" >&2; }
 
-declare -i param_counter=0
 OPTERR=0
 
 usage() {
 	cat << EOF
-Usage: $SCRIPT_NAME [-h] [-m MACHINE]
+Usage: $SCRIPT_NAME [OPTIONS]
 
 Options:
-  -h, --help             Show this help and exit
-  -m, --machine MACHINE  Machine to search
+  -h, --help               Show this help and exit
+  -u, --update             Download or update required files
+  -m, --machine MACHINE    Machine to search
+  -i, --ip      IP_ADDRESS IP of the machine to search
 EOF
 }
 
-search_machine() {
+search_machine_on_file() {
 	if [ $# -lt 1 ]; then
 		return
 	fi
 
-	echo Machine: "$1"
+	local machine="$1"
+	awk "/name: \"$machine\"/,/resuelta:/" "$FILE_FMT" \
+		| grep -vE "(id|sku|resuelta):" \
+		| tr -d '",' \
+		| sed 's/^ *//'
+}
+
+search_machine_on_str() {
+	if [ $# -ne 2 ]; then
+		return
+	fi
+
+	local machine="$1"
+	local str="$2"
+
+	awk "/name: \"$machine\"/,/resuelta:/" <<< "$str" \
+		| grep -vE "(id|sku|resuelta):" \
+		| tr -d '",' \
+		| sed 's/^ *//'
+}
+
+search_machine_by_ip() {
+	local ip="$1"
+
+	local str
+	str=$(grep "ip: \"$ip\"" -B 7 -A 10 $FILE_FMT)
+
+	local machine
+	machine="$(grep -m 1 "name: " <<< "$str" \
+		| sed -E 's/^\s*name: "(.*)",/\1/')"
+
+	search_machine_on_str "$machine" "$str"
 }
 
 update_files() {
@@ -139,29 +171,37 @@ update_files() {
 }
 
 # Leading ':' enables silent error reporting; '-:' catches long options
-while getopts ":m:hu-:" arg; do
+while getopts ":m:hui:-:" arg; do
 	case $arg in
-		m)
-			machineName="$OPTARG"
-			((param_counter += 1))
-			search_machine "$machineName"
-			;;
-
-		h)
-			usage
-			exit 0
-			;;
-		u)
-			update_files
-			exit 0
-			;;
+		m) search_machine_on_file "$OPTARG" ;;
+		i) search_machine_by_ip "$OPTARG" ;;
+		h) usage ;;
+		u) update_files ;;
 		-)
-			case $OPTARG in
-				help)
-					usage
-					exit 0
+			opt=${OPTARG%%=*} # name without "=value"
+			case $opt in
+				help) usage ;;
+				update) update_files ;;
+				machine | ip)
+					if [[ $OPTARG == *=* ]]; then
+						val=${OPTARG#*=} # --ip=VALUE
+					else
+						val=${!OPTIND-} # --ip VALUE
+						((OPTIND++))
+					fi
+
+					if [[ -z $val ]]; then
+						error "--$opt requires an argument"
+						usage >&2
+						exit 1
+					fi
+
+					case $opt in
+						machine) search_machine_on_file "$val" ;;
+						ip) search_machine_by_ip "$val" ;;
+					esac
+
 					;;
-				*) command ;;
 			esac
 			;;
 		:)
@@ -175,4 +215,6 @@ while getopts ":m:hu-:" arg; do
 			exit 1
 			;;
 	esac
+
+	exit 0
 done
