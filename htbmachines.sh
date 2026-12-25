@@ -6,7 +6,7 @@
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.4.0
+# @version 0.5.0
 # @dependencies: curl, biome, awk, grep, sed, sha256sum, tput
 
 stop_program() {
@@ -91,21 +91,23 @@ OPTERR=0
 
 usage() {
 	cat << EOF
-Usage: $SCRIPT_NAME [OPTIONS]
+Usage: $SCRIPT_NAME [OPTION]
+       $SCRIPT_NAME [FILTERS]...
 
 Options:
   -h, --help                    Show this help and exit
   -u, --update                  Download or update required files
 
   -m, --machine     MACHINE     Search by the machine name
-  -i, --ip          IP_ADDRESS  Search by the machine IP
+  -i, --ip          IP          Search by the machine IP address
 
   -I, --IP          MACHINE     Get the machine's IP
   -y, --youtube     MACHINE     Get the machine's YouTube link
 
-  -d, --difficulty  DIFFICULTY  Get all machines with the specified difficulty
-  -o, --os          OS          Get all machines with the specified OS
-  -s, --skill       SKILL       Get all machines with the specified skill
+Filters (can be combined; machines must match all of them):
+  -d, --difficulty  DIFFICULTY  Filter machines by difficulty
+  -o, --os          OS          Filter machines by OS
+  -s, --skill       SKILL       Filter machines by skill
 EOF
 }
 
@@ -227,13 +229,16 @@ update_files() {
 get_machines_with_x() {
 	local x="$1"
 
+	if [ -z "$x" ]; then
+		return
+	fi
+
 	local str
 	str="$(grep "\"$x\"" -B 10 -A 10 $FILE_FMT)"
 
 	match="$(grep 'name:' <<< "$str" \
 		| tr -d '",' \
-		| sed -E 's/^ *name:\s*(.*)/\1/' \
-		| column)"
+		| sed -E 's/^ *name:\s*(.*)/\1/')"
 
 	if [ -z "$match" ]; then
 		error "No machines found with the property $x"
@@ -241,6 +246,29 @@ get_machines_with_x() {
 
 	echo "$match"
 }
+
+filter_machines() {
+	local \
+		difficulty="$1" \
+		os="$2" \
+		skill="$3" \
+		match_difficulty \
+		match_os \
+		match_skill
+
+	match_difficulty="$(get_machines_with_x "$difficulty")"
+	match_os="$(get_machines_with_x "$os")"
+	match_skill="$(get_machines_with_x "$skill")"
+
+	if [ -z "$match_difficulty$match_os$match_skill" ]; then
+		error 'No matches found with applied filters'
+	fi
+
+	sort -u <<< "$match_difficulty$match_os$match_skill" \
+		| column
+}
+
+declare difficulty os skill
 
 # Leading ':' enables silent error reporting; '-:' catches long options
 while getopts ":m:hui:I:y:d:o:s:-:" arg; do
@@ -251,13 +279,21 @@ while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 		u) update_files ;;
 		I) get_x_from_machine "$OPTARG" "ip" ;;
 		y) get_x_from_machine "$OPTARG" "youtube" ;;
-		d | o | s) get_machines_with_x "$OPTARG" ;;
+		d)
+			difficulty="$OPTARG"; continue
+			;;
+		o)
+			os="$OPTARG"; continue
+			;;
+		s)
+			skill="$OPTARG"; continue
+			;;
 		-)
 			opt=${OPTARG%%=*} # name without "=value"
 			case $opt in
 				help) usage ;;
 				update) update_files ;;
-				machine | ip | IP | youtube)
+				machine | ip | IP | youtube | difficulty | os | skill)
 					if [[ $OPTARG == *=* ]]; then
 						val=${OPTARG#*=} # --ip=VALUE
 					else
@@ -278,7 +314,15 @@ while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 						IP) get_x_from_machine "$val" "ip" ;;
 						youtube) get_x_from_machine "$val" "youtube" ;;
 
-						difficulty | os | skill) get_machines_with_x "$val" ;;
+						difficulty)
+							difficulty="$val"; continue
+							;;
+						os)
+							os="$val"; continue
+							;;
+						skill)
+							skill="$val"; continue
+							;;
 					esac
 
 					;;
@@ -303,6 +347,11 @@ while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 
 	exit # Keep the status of the command that ran
 done
+
+if [ -n "$difficulty$os$skill" ]; then
+	filter_machines "$difficulty" "$os" "$skill"
+	exit
+fi
 
 # Only reached when no option was given
 usage >&2
