@@ -6,7 +6,7 @@
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.5.0
+# @version 0.5.2
 # @dependencies: curl, biome, awk, grep, sed, sha256sum, tput
 
 stop_program() {
@@ -34,48 +34,47 @@ trap on_sigterm TERM
 set -o pipefail
 shopt -s dotglob # Include hidden files in globs
 
-declare -r SCRIPT_NAME=${0##*/}
-declare -r MAIN_URL='https://htbmachines.github.io/bundle.js'
-# declare -ra ARGS=("$@")
+declare -r SCRIPT_NAME=${0##*/} \
+	MAIN_URL='https://htbmachines.github.io/bundle.js'
 
-declare -r  FILE='bundle.js'
-declare -r  FILE_FMT='bundle_fmt.js'
-declare -r  FILE_TMP='bundle.js.tmp'
+declare -r FILE='bundle.js' \
+	FILE_FMT='bundle_fmt.js' \
+	FILE_TMP='bundle.js.tmp'
 
 # Color only if stdout and stderr are terminals, NO_COLOR is unset or empty, and
 # TERM isn't "dumb"
 if [[ -t 1 && -t 2 && -z ${NO_COLOR:-} && ${TERM:-} != dumb ]]; then
-	declare -r RED=$'\e[1;31m'
-	declare -r GREEN=$'\e[1;32m'
-	declare -r YELLOW=$'\e[1;33m'
-	declare -r BLUE=$'\e[1;34m'
-	declare -r PURPLE=$'\e[1;35m'
-	declare -r TURQUOISE=$'\e[1;36m'
-	declare -r GRAY=$'\e[1;37m'
-	declare -r DARK_GRAY=$'\e[1;90m'
-	declare -r LIGHT_RED=$'\e[1;91m'
-	declare -r LIGHT_GREEN=$'\e[1;92m'
-	declare -r LIGHT_YELLOW=$'\e[1;93m'
-	declare -r LIGHT_BLUE=$'\e[1;94m'
-	declare -r PINK=$'\e[1;95m'
-	declare -r LIGHT_CYAN=$'\e[1;96m'
-	declare -r WHITE=$'\e[1;97m'
-	declare -r ORANGE=$'\e[1;38;5;208m' # Requires 256-color support
-	declare -r END=$'\e[0m'
+	declare -r RED=$'\e[1;31m' \
+		GREEN=$'\e[1;32m' \
+		YELLOW=$'\e[1;33m' \
+		BLUE=$'\e[1;34m' \
+		PURPLE=$'\e[1;35m' \
+		TURQUOISE=$'\e[1;36m' \
+		GRAY=$'\e[1;37m' \
+		DARK_GRAY=$'\e[1;90m' \
+		LIGHT_RED=$'\e[1;91m' \
+		LIGHT_GREEN=$'\e[1;92m' \
+		LIGHT_YELLOW=$'\e[1;93m' \
+		LIGHT_BLUE=$'\e[1;94m' \
+		PINK=$'\e[1;95m' \
+		LIGHT_CYAN=$'\e[1;96m' \
+		WHITE=$'\e[1;97m' \
+		ORANGE=$'\e[1;38;5;208m' \
+		END=$'\e[0m'
 else
 	# shellcheck disable=SC2034
-	declare -r RED='' GREEN='' YELLOW='' BLUE='' PURPLE='' TURQUOISE='' GRAY=''
-	# shellcheck disable=SC2034
-	declare -r DARK_GRAY='' LIGHT_RED='' LIGHT_GREEN='' LIGHT_YELLOW=''
-	# shellcheck disable=SC2034
-	declare -r LIGHT_BLUE='' PINK='' LIGHT_CYAN='' WHITE='' ORANGE='' END=''
+	declare -r RED='' GREEN='' YELLOW='' BLUE='' PURPLE='' TURQUOISE='' GRAY='' \
+		DARK_GRAY='' LIGHT_RED='' LIGHT_GREEN='' LIGHT_YELLOW='' \
+		LIGHT_BLUE='' PINK='' LIGHT_CYAN='' WHITE='' ORANGE='' END=''
 fi
+
+OPTERR=0
 
 # Color functions
 
 # Usage: printfc COLOR TEXT...
 printfc() {
-	local color=$1
+	local color="$1"
 	shift
 
 	printf '%s%s%s\n' "$color" "$*" "$END"
@@ -87,28 +86,35 @@ info() { printfc "$BLUE" '[INFO]' "$@"; }
 warn() { printfc "$YELLOW" '[WARN]' "$@" >&2; }
 error() { printfc "$RED" '[FAIL]' "$@" >&2; }
 
-OPTERR=0
+# Usage: print_option SHORT LONG ARGUMENT DESCRIPTION
+print_option() {
+	printf '  %s%s%s, %s%-14s%s%s%-12s%s%s\n' \
+		"$BLUE" "$1" "$END" \
+		"$BLUE" "$2" "$END" \
+		"$LIGHT_GREEN" "$3" "$END" \
+		"$4"
+}
 
 usage() {
-	cat << EOF
-Usage: $SCRIPT_NAME [OPTION]
-       $SCRIPT_NAME [FILTERS]...
+	printfc "$PURPLE" 'Usage:'
+	printf '  %s %s[OPTION]%s\n' "$SCRIPT_NAME" "$LIGHT_GREEN" "$END"
+	printf '  %s %s[FILTERS]...%s\n\n' "$SCRIPT_NAME" "$LIGHT_GREEN" "$END"
 
-Options:
-  -h, --help                    Show this help and exit
-  -u, --update                  Download or update required files
+	printfc "$PURPLE" 'Options:'
+	print_option -h --help '' 'Show this help and exit'
+	print_option -u --update '' 'Download or update required files'
+	echo
+	print_option -m --machine MACHINE 'Search by the machine name'
+	print_option -i --ip IP 'Search by the machine IP address'
+	echo
+	print_option -I --IP MACHINE "Get the machine's IP"
+	print_option -y --youtube MACHINE "Get the machine's YouTube link"
+	echo
 
-  -m, --machine     MACHINE     Search by the machine name
-  -i, --ip          IP          Search by the machine IP address
-
-  -I, --IP          MACHINE     Get the machine's IP
-  -y, --youtube     MACHINE     Get the machine's YouTube link
-
-Filters (can be combined; machines must match all of them):
-  -d, --difficulty  DIFFICULTY  Filter machines by difficulty
-  -o, --os          OS          Filter machines by OS
-  -s, --skill       SKILL       Filter machines by skill
-EOF
+	printfc "$PURPLE" 'Filters (can be combined; machines must match all of them):'
+	print_option -d --difficulty DIFFICULTY 'Filter machines by difficulty'
+	print_option -o --os OS 'Filter machines by OS'
+	print_option -s --skill SKILL 'Filter machines by skill'
 }
 
 search_machine_on_file() {
@@ -116,8 +122,8 @@ search_machine_on_file() {
 		return
 	fi
 
-	local machine="$1"
-	local match
+	local machine="$1" match
+
 	match="$(awk "/name: \"$machine\"/,/resuelta:/" "$FILE_FMT" \
 		| grep -vE "(id|sku|resuelta):" \
 		| tr -d '",' \
@@ -136,10 +142,8 @@ search_machine_on_str() {
 		return
 	fi
 
-	local machine="$1"
-	local str="$2"
+	local machine="$1" str="$2" match
 
-	local match
 	match="$(awk "/name: \"$machine\"/,/resuelta:/" <<< "$str" \
 		| grep -vE "(id|sku|resuelta):" \
 		| tr -d '",' \
@@ -154,9 +158,7 @@ search_machine_on_str() {
 }
 
 search_machine_by_ip() {
-	local ip="$1"
-
-	local str
+	local ip="$1" str machine
 	str=$(grep "ip: \"$ip\"" -B 7 -A 10 $FILE_FMT)
 
 	if [ -z "$str" ]; then
@@ -164,7 +166,6 @@ search_machine_by_ip() {
 		exit 1
 	fi
 
-	local machine
 	machine="$(grep -m 1 "name: " <<< "$str" \
 		| sed -E 's/^\s*name: "(.*)",/\1/')"
 
@@ -172,10 +173,8 @@ search_machine_by_ip() {
 }
 
 get_x_from_machine() {
-	local machine="$1"
-	local x="$2"
+	local machine="$1" x="$2" match
 
-	local match
 	match=$(search_machine_on_file "$machine") || exit
 
 	local value
@@ -210,8 +209,8 @@ update_files() {
 			|| fail_update "Updates couldn't be downloaded"
 
 		# When using
-		declare -r FILE_HASH="$(sha256sum < $FILE)"
-		declare -r FILE_TMP_HASH="$(sha256sum < $FILE_TMP)"
+		declare -r FILE_HASH="$(sha256sum < $FILE)" \
+			FILE_TMP_HASH="$(sha256sum < $FILE_TMP)"
 
 		if [ "$FILE_HASH" == "$FILE_TMP_HASH" ]; then
 			info "Files already updated!"
@@ -227,13 +226,12 @@ update_files() {
 }
 
 get_machines_with_x() {
-	local x="$1"
+	local x="$1" str match
 
 	if [ -z "$x" ]; then
 		return
 	fi
 
-	local str
 	str="$(grep "\"$x\"" -B 10 -A 10 $FILE_FMT)"
 
 	match="$(grep 'name:' <<< "$str" \
@@ -248,13 +246,8 @@ get_machines_with_x() {
 }
 
 filter_machines() {
-	local \
-		difficulty="$1" \
-		os="$2" \
-		skill="$3" \
-		match_difficulty \
-		match_os \
-		match_skill
+	local difficulty="$1" os="$2" skill="$3" \
+		match_difficulty match_os match_skill
 
 	match_difficulty="$(get_machines_with_x "$difficulty")"
 	match_os="$(get_machines_with_x "$os")"
@@ -268,17 +261,57 @@ filter_machines() {
 		| column
 }
 
+machine_opt() {
+	local arg="$1" machine
+
+	machine="$(search_machine_on_file "$arg")"
+
+	if [ "$machine" ]; then
+		info "Showing info about the machine $val"
+		echo "$machine"
+	fi
+}
+
+ip_opt() {
+	local arg="$1" machine
+
+	machine="$(search_machine_by_ip "$arg")"
+
+	if [ "$machine" ]; then
+		info "Showing info about the machine $val"
+		echo "$machine"
+	fi
+}
+
+get_x_opt() {
+	local arg1="$1" arg2="$2" x
+
+	x="$(get_x_from_machine "$OPTARG" "ip")"
+
+	case "$arg2" in
+		ip)
+			info "The IP address for the machine $arg1 is:"
+			printfc "$LIGHT_GREEN" "$x"
+			;;
+		youtube)
+			info "The YouTube video link for the machine $arg1 is:"
+			printfc "$LIGHT_GREEN" "$x"
+			;;
+	esac
+
+}
+
 declare difficulty os skill
 
 # Leading ':' enables silent error reporting; '-:' catches long options
 while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 	case $arg in
-		m) search_machine_on_file "$OPTARG" ;;
-		i) search_machine_by_ip "$OPTARG" ;;
+		m) machine_opt "$OPTARG" ;;
+		i) ip_opt "$OPTARG" ;;
 		h) usage ;;
 		u) update_files ;;
-		I) get_x_from_machine "$OPTARG" "ip" ;;
-		y) get_x_from_machine "$OPTARG" "youtube" ;;
+		I) get_x_opt "$OPTARG" "ip" ;;
+		y) get_x_opt "$OPTARG" "youtube" ;;
 		d)
 			difficulty="$OPTARG"; continue
 			;;
@@ -308,11 +341,11 @@ while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 					fi
 
 					case $opt in
-						machine) search_machine_on_file "$val" ;;
+						machine) machine_opt "$val" ;;
 						ip) search_machine_by_ip "$val" ;;
 
-						IP) get_x_from_machine "$val" "ip" ;;
-						youtube) get_x_from_machine "$val" "youtube" ;;
+						IP) get_x_opt "$val" "ip" ;;
+						youtube) get_x_opt "$val" "youtube" ;;
 
 						difficulty)
 							difficulty="$val"; continue
