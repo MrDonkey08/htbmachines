@@ -6,7 +6,7 @@
 # allowing you to search solved machines by S4vitar
 #
 # @author: LazyBean
-# @version 0.5.2
+# @version 0.5.3
 # @dependencies: curl, biome, awk, grep, sed, sha256sum, tput
 
 stop_program() {
@@ -107,7 +107,7 @@ usage() {
 	print_option -m --machine MACHINE 'Search by the machine name'
 	print_option -i --ip IP 'Search by the machine IP address'
 	echo
-	print_option -I --IP MACHINE "Get the machine's IP"
+	print_option -I --get-ip MACHINE "Get the machine's IP"
 	print_option -y --youtube MACHINE "Get the machine's YouTube link"
 	echo
 
@@ -173,11 +173,9 @@ search_machine_by_ip() {
 }
 
 get_x_from_machine() {
-	local machine="$1" x="$2" match
+	local machine="$1" x="$2" match value
 
 	match=$(search_machine_on_file "$machine") || exit
-
-	local value
 	value=$(grep "^$x:" <<< "$match" | sed "s/^$x:\s*//")
 
 	if [ -z "$value" ]; then
@@ -267,8 +265,8 @@ machine_opt() {
 	machine="$(search_machine_on_file "$arg")"
 
 	if [ "$machine" ]; then
-		info "Showing info about the machine $val"
-		echo "$machine"
+		info "Showing info about the machine: $arg"
+		echo -e "\n$machine"
 	fi
 }
 
@@ -278,23 +276,31 @@ ip_opt() {
 	machine="$(search_machine_by_ip "$arg")"
 
 	if [ "$machine" ]; then
-		info "Showing info about the machine $val"
-		echo "$machine"
+		info "Showing info about the machine: $arg"
+		echo -e "\n$machine"
 	fi
 }
 
 get_x_opt() {
 	local arg1="$1" arg2="$2" x
 
-	x="$(get_x_from_machine "$OPTARG" "ip")"
+	x="$(get_x_from_machine "$OPTARG" "$arg2")"
+
+	if [ -z "$x" ]; then
+		exit 1
+	fi
+
+	# echo "$arg1" "$arg2" "$x"
 
 	case "$arg2" in
 		ip)
 			info "The IP address for the machine $arg1 is:"
+			echo
 			printfc "$LIGHT_GREEN" "$x"
 			;;
 		youtube)
 			info "The YouTube video link for the machine $arg1 is:"
+			echo
 			printfc "$LIGHT_GREEN" "$x"
 			;;
 	esac
@@ -326,7 +332,7 @@ while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 			case $opt in
 				help) usage ;;
 				update) update_files ;;
-				machine | ip | IP | youtube | difficulty | os | skill)
+				machine | ip | get-ip | youtube | difficulty | os | skill)
 					if [[ $OPTARG == *=* ]]; then
 						val=${OPTARG#*=} # --ip=VALUE
 					else
@@ -342,9 +348,9 @@ while getopts ":m:hui:I:y:d:o:s:-:" arg; do
 
 					case $opt in
 						machine) machine_opt "$val" ;;
-						ip) search_machine_by_ip "$val" ;;
+						ip) ip_opt "$val" ;;
 
-						IP) get_x_opt "$val" "ip" ;;
+						get-ip) get_x_opt "$val" "ip" ;;
 						youtube) get_x_opt "$val" "youtube" ;;
 
 						difficulty)
