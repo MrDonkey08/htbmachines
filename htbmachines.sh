@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 
-# CLI Vulnerable machines searcher
+# HTB Machines CLI wrapper
 #
-# @description: This tool is a CLI adaptation of https://htbmachines.github.io/
-# allowing you to search solved machines by S4vitar
+# @description: This tool is a CLI wrapper of https://htbmachines.github.io/.
+# This tool allows you to search solved machines by S4vitar
 #
 # @author: LazyBean
 # @version 0.5.3

@@ -30,39 +30,25 @@
       "semicolons": "asNeeded",
       "trailingCommas": "es5"
     },
-    "assist": {
-      "enabled": true
-    }
+    "assist": { "enabled": true }
   },
   "json": {
-    "formatter": {
-      "enabled": true
-    },
-    "linter": {
-      "enabled": true
-    },
-    "assist": {
-      "enabled": true
-    }
+    "formatter": { "enabled": true },
+    "linter": { "enabled": true },
+    "assist": { "enabled": true }
   },
   "css": {
-    "formatter": {
-      "enabled": true
-    },
-    "linter": {
-      "enabled": true
-    },
-    "assist": {
-      "enabled": true
-    }
+    "formatter": { "enabled": true },
+    "linter": { "enabled": true },
+    "assist": { "enabled": true }
   },
-  "overrides": [
-    {
-      "includes": ["*.md"],
-      "formatter": {
-        "indentWidth": 2,
-        "lineWidth": 80
-      }
+  "markdown": {
+    "parser": { "gfm": true },
+    "analyzeEmbeds": true,
+    "formatter": {
+      "enabled": true,
+      "proseWrap": "always",
+      "lineWidth": 80
     }
-  ]
+  }
 }
