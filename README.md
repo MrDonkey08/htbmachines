@@ -21,6 +21,11 @@ This tool is a CLI wrapper of the [HTB Machines](https://htbmachines.github.io).
 This tool allows you to search solved machines by
 [S4vitar](https://github.com/s4vitar).
 
+> [!NOTE]
+>
+> This is a project from the course:
+> [Introducción a Linux - Hack4u](https://hack4u.io/curso/introduccion-a-linux).
+
 ## Installation
 
 ### Prerequisites
@@ -61,8 +66,8 @@ sudo pacman -S --needed --noconfirm \
 ### Clone the Repository
 
 ```bash
-git clone --depth=1 https://github.com/MrDonkey08/packet-sniffer.git
-cd packet-sniffer
+git clone --depth=1 https://github.com/MrDonkey08/htbmachines.git
+cd  htbmachines
 ```
 
 > [!TIP]
